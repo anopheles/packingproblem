@@ -50,6 +50,7 @@ export function introMarkup(four: Entry, five: Entry): string {
     <p>${t.intro.unsolved}</p>
     <p class="intro-key">${t.intro.keyHtml}</p>
     <button type="button" data-act="close-intro">${t.intro.close}</button>
+    <a class="try" href="#play/5">${t.intro.tryIt}</a>
   </div>
   <ol class="intro-steps">
     <li><a href="#4">${picture(four.s, four.variants[0].squares)}<span>${t.intro.four}</span></a></li>

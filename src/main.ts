@@ -8,6 +8,7 @@ import { isTilted } from "./geometry.ts";
 import { exportSvg, plateMarkup } from "./plate.ts";
 import { notes } from "./notes.ts";
 import { introMarkup, introOpen, setIntroOpen } from "./intro.ts";
+import { isLevel, nextLevel, renderPlay } from "./play.ts";
 import { creditInGerman, joinBroken } from "./credits.ts";
 import { fixed, lang, setLang, t } from "./i18n.ts";
 import type { Dataset, Entry } from "./types.ts";
@@ -70,8 +71,10 @@ interface View {
 }
 const view: View = { n: 17, variant: 0, compare: false };
 
-function parseHash(): "gallery" | number {
+function parseHash(): "gallery" | { play: number } | number {
   const h = location.hash.replace(/^#\/?/, "");
+  const play = h.match(/^play(?:\/(\d+))?$/);
+  if (play) return { play: isLevel(Number(play[1])) ? Number(play[1]) : nextLevel() };
   if (h === "gallery") return "gallery";
   const n = Number(h);
   return byN.has(n) ? n : 17;
@@ -101,6 +104,7 @@ function renderShell() {
   <nav>
     <a href="#17" data-nav="plate">${t.navPlate}</a>
     <a href="#gallery" data-nav="gallery">${t.navGallery}</a>
+    <a href="#play" data-nav="play">${t.navPlay}</a>
     <button class="about" type="button">${t.navAbout}</button>
     <button class="lang" type="button" lang="${other}">${other === "de" ? "Deutsch" : "English"}</button>
     <button class="theme" type="button" aria-label="${t.switchTheme}" title="${t.switchTheme}"></button>
@@ -533,11 +537,16 @@ function go(n: number, replace = false) {
 
 function route() {
   const r = parseHash();
+  const page = r === "gallery" ? "gallery" : typeof r === "object" ? "play" : "plate";
   document.querySelectorAll<HTMLAnchorElement>("[data-nav]").forEach((a) =>
-    a.setAttribute("aria-current", String((r === "gallery") === (a.dataset.nav === "gallery"))),
+    a.setAttribute("aria-current", String(a.dataset.nav === page)),
   );
   if (r === "gallery") {
     renderGallery();
+    return;
+  }
+  if (typeof r === "object") {
+    renderPlay($("#main"), byN.get(r.play)!);
     return;
   }
   if (r !== view.n) view.variant = 0;
