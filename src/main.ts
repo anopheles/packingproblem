@@ -50,6 +50,7 @@ function exactForm(e: Entry): { html: string; degree?: number } | null {
     .replace(/\\begin\{aligned\}|\\end\{aligned\}|&|\\\\/g, "")
     .replace(/=\s*\\Nn\{[^}]*\}\s*$/, "")
     .trim();
+  if (tex === "s") return null; // the catalog only gives a decimal
   if (/^s\s*=\s*[\d.]+$/.test(tex)) return null; // just an integer
   return { html: renderTex(tex) };
 }
