@@ -92,7 +92,7 @@ const en = {
     unsolved:
       "It sounds easy, but for many numbers of tiles, nobody knows if the best box found so far is really the smallest. Not even for 17!",
     keyHtml:
-      "On this page, <b>n</b> is the number of tiles, <b>s</b> is how wide the box is (one tile is 1 wide), and blue tiles are turned.",
+      "<b>n</b> is the number of tiles: just count them! <b>s</b> is how wide the box is. One tile is 1 wide, so <b>s</b>&nbsp;=&nbsp;2 means two tiles fit side by side. Blue tiles are turned.",
     close: "Got it",
     four: "4 tiles fit perfectly. No space is wasted.",
     looseFive: "5 tiles need a bigger box. Now there are big gaps.",
@@ -196,7 +196,7 @@ const de: Messages = {
     unsolved:
       "Das klingt einfach, aber für viele Anzahlen von Plättchen weiß niemand, ob die beste bisher gefundene Kiste wirklich die kleinste ist. Nicht einmal für 17!",
     keyHtml:
-      "Auf dieser Seite ist <b>n</b> die Anzahl der Plättchen und <b>s</b> die Breite der Kiste (ein Plättchen ist 1 breit). Blaue Plättchen sind gedreht.",
+      "<b>n</b> ist die Anzahl der Plättchen: einfach zählen! <b>s</b> ist die Breite der Kiste. Ein Plättchen ist 1 breit, also passen bei <b>s</b>&nbsp;=&nbsp;2 zwei Plättchen nebeneinander. Blaue Plättchen sind gedreht.",
     close: "Alles klar",
     four: "4 Plättchen passen genau. Kein Platz wird verschwendet.",
     looseFive: "5 Plättchen brauchen eine größere Kiste. Jetzt gibt es große Lücken.",
