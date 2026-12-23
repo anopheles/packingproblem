@@ -8,6 +8,8 @@ import { isTilted } from "./geometry.ts";
 import { exportSvg, plateMarkup } from "./plate.ts";
 import { notes } from "./notes.ts";
 import { introMarkup, introOpen, setIntroOpen } from "./intro.ts";
+import { creditInGerman, joinBroken } from "./credits.ts";
+import { fixed, lang, setLang, t } from "./i18n.ts";
 import type { Dataset, Entry } from "./types.ts";
 
 const data = raw as unknown as Dataset;
@@ -20,24 +22,19 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 // ---------- formatting ----------
 
-/** 4.675530093604551 → "4.675 530 093 6" (digits grouped in threes, as in printed tables). */
+/** 4.675530093604551 → "4.675 530 093 6", or "4,675 530 093 6" in German. */
 function grouped(x: number, digits = 10): string {
   if (Number.isInteger(x)) return String(x);
   const [i, f] = x.toFixed(digits).split(".");
-  return `${i}.${f.replace(/(\d{3})(?=\d)/g, "$1 ")}`;
+  return `${i}${t.decimal}${f.replace(/(\d{3})(?=\d)/g, "$1 ")}`;
 }
-const fmt = (x: number, d = 4) => (Number.isInteger(x) ? String(x) : x.toFixed(d));
+const fmt = (x: number, d = 4) => (Number.isInteger(x) ? String(x) : fixed(x, d));
 
-const statusText: Record<Entry["status"], string> = {
-  proven: "Proved optimal",
-  open: "Best known; not proved optimal",
-  trivial: "Grid packing; nothing better known",
-};
 const statusMark: Record<Entry["status"], string> = { proven: "∎", open: "□", trivial: "▦" };
 
 function renderTex(tex: string, display = false): string {
   try {
-    return katex.renderToString(tex, { throwOnError: false, displayMode: display, macros: { "\\Nn": "#1" } });
+    return katex.renderToString(tex.replace(/(\d)\.(?=\d)/g, t.decimal === "," ? "$1{,}" : "$1."), { throwOnError: false, displayMode: display, macros: { "\\Nn": "#1" } });
   } catch {
     return esc(tex);
   }
@@ -55,6 +52,12 @@ function exactForm(e: Entry): { html: string; degree?: number } | null {
     .trim();
   if (/^s\s*=\s*[\d.]+$/.test(tex)) return null; // just an integer
   return { html: renderTex(tex) };
+}
+
+/** Credits are catalog text; German falls back to the English original when a line isn't covered. */
+function creditItem(c: string): string {
+  const german = lang === "de" ? creditInGerman(c) : null;
+  return german ? `<li>${esc(german)}</li>` : `<li lang="en">${esc(c)}</li>`;
 }
 
 // ---------- state ----------
@@ -75,28 +78,6 @@ function parseHash(): "gallery" | number {
 
 // ---------- app shell ----------
 
-const app = $("#app");
-app.innerHTML = `
-<header class="mast">
-  <a class="brand" href="#17">
-    <svg viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9"/><rect x="1.5" y="1.5" width="3" height="3"/><rect x="5" y="2.2" width="3" height="3" transform="rotate(32 6.5 3.7)"/><rect x="1.5" y="5.5" width="3" height="3"/></svg>
-    <span>Squares in a square</span>
-  </a>
-  <nav>
-    <a href="#17" data-nav="plate">Plate</a>
-    <a href="#gallery" data-nav="gallery">All packings</a>
-    <button class="about" type="button">What is this?</button>
-    <button class="theme" type="button" aria-label="Switch colour theme" title="Switch colour theme"></button>
-  </nav>
-</header>
-<main id="main"></main>
-<footer class="credit">
-  <p>Every packing here comes from <a href="${data.source}" target="_blank" rel="noopener">David Ellsworth's <i>Squares in Squares</i> catalog</a>, which grew out of Erich Friedman's original compilation. Credit for each packing belongs to the people named on its page. This site redraws the catalog's diagrams; for the authoritative record, go there.</p>
-  <p>Data fetched ${new Date(data.fetched).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. <a href="https://github.com/anopheles/packingproblem" target="_blank" rel="noopener">Source code</a>.</p>
-</footer>
-`;
-
-// ---------- theme ----------
 const themes = ["system", "light", "dark"] as const;
 type Theme = (typeof themes)[number];
 let theme: Theme = "system";
@@ -104,15 +85,57 @@ try { theme = (localStorage.getItem("theme") as Theme) || "system"; } catch {}
 function applyTheme() {
   if (theme === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
-  const b = $(".theme");
-  b.textContent = theme === "system" ? "Auto" : theme === "light" ? "Light" : "Dark";
+  $(".theme").textContent = t.themes[theme];
 }
-$(".theme").addEventListener("click", () => {
-  theme = themes[(themes.indexOf(theme) + 1) % themes.length];
-  try { localStorage.setItem("theme", theme); } catch {}
+
+/** Header and footer, in the current language. */
+function renderShell() {
+  const other = lang === "en" ? "de" : "en";
+  $("#app").innerHTML = `
+<header class="mast">
+  <a class="brand" href="#17">
+    <svg viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9"/><rect x="1.5" y="1.5" width="3" height="3"/><rect x="5" y="2.2" width="3" height="3" transform="rotate(32 6.5 3.7)"/><rect x="1.5" y="5.5" width="3" height="3"/></svg>
+    <span>${t.title}</span>
+  </a>
+  <nav>
+    <a href="#17" data-nav="plate">${t.navPlate}</a>
+    <a href="#gallery" data-nav="gallery">${t.navGallery}</a>
+    <button class="about" type="button">${t.navAbout}</button>
+    <button class="lang" type="button" lang="${other}">${other === "de" ? "Deutsch" : "English"}</button>
+    <button class="theme" type="button" aria-label="${t.switchTheme}" title="${t.switchTheme}"></button>
+  </nav>
+</header>
+<main id="main"></main>
+<footer class="credit">
+  <p>${t.creditHtml(data.source)}</p>
+  <p>${t.fetched(new Date(data.fetched).toLocaleDateString(t.locale, { day: "numeric", month: "long", year: "numeric" }))} <a href="https://github.com/anopheles/packingproblem" target="_blank" rel="noopener">${t.sourceCode}</a>.</p>
+</footer>
+`;
+  $(".lang").title = t.switchTo;
+  $(".lang").addEventListener("click", () => switchLang(other));
+  $(".about").addEventListener("click", openIntro);
+  $(".theme").addEventListener("click", () => {
+    theme = themes[(themes.indexOf(theme) + 1) % themes.length];
+    try { localStorage.setItem("theme", theme); } catch {}
+    applyTheme();
+  });
   applyTheme();
-});
-applyTheme();
+}
+
+/** Redraws everything in the other language, keeping packing, variant, overlay, zoom and scroll position. */
+function switchLang(next: typeof lang) {
+  const keepZoom = zoom;
+  const { scrollX, scrollY } = window;
+  setLang(next);
+  renderShell();
+  route();
+  if ($(".detail")) {
+    zoom = keepZoom;
+    applyZoom();
+  }
+  window.scrollTo(scrollX, scrollY);
+  $(".lang").focus({ preventScroll: true });
+}
 
 // ---------- detail view ----------
 
@@ -120,22 +143,22 @@ function detailShell() {
   $("#main").innerHTML = `
 <div class="intro-slot"></div>
 <section class="detail">
-  <div class="stage" tabindex="0" aria-label="Packing diagram. Scroll to zoom, drag to pan, 0 to reset.">
+  <div class="stage" tabindex="0" aria-label="${t.stageLabel}">
     <div class="plate-wrap"></div>
     <div class="tip" hidden></div>
     <div class="zoom">
-      <button type="button" data-z="in" aria-label="Zoom in">+</button>
-      <button type="button" data-z="out" aria-label="Zoom out">−</button>
-      <button type="button" data-z="reset" aria-label="Reset view">Fit</button>
+      <button type="button" data-z="in" aria-label="${t.zoomIn}">+</button>
+      <button type="button" data-z="out" aria-label="${t.zoomOut}">−</button>
+      <button type="button" data-z="reset" aria-label="${t.zoomReset}">${t.zoomFit}</button>
     </div>
     <p class="legend"></p>
   </div>
   <aside class="facts"></aside>
 </section>
-<section class="strip-wrap" aria-label="Every n from 1 to ${STRIP_MAX}">
+<section class="strip-wrap" aria-label="${t.stripLabel(STRIP_MAX)}">
   <div class="strip-head">
-    <p>How much each packing exceeds the area bound √n. Click or drag to move between n.</p>
-    <p class="strip-key"><span class="k st-proven"></span>proved <span class="k st-open"></span>open <span class="k st-trivial"></span>grid</p>
+    <p>${t.stripHelp}</p>
+    <p class="strip-key"><span class="k st-proven"></span>${t.stripKey.proven} <span class="k st-open"></span>${t.stripKey.open} <span class="k st-trivial"></span>${t.stripKey.trivial}</p>
   </div>
   <svg class="strip" preserveAspectRatio="none"></svg>
   <div class="strip-tip" hidden></div>
@@ -155,7 +178,7 @@ function renderIntro() {
   });
 }
 
-$(".about").addEventListener("click", () => {
+function openIntro() {
   setIntroOpen(true);
   if ($(".detail")) renderIntro();
   else {
@@ -164,7 +187,7 @@ $(".about").addEventListener("click", () => {
   }
   $("#intro-title").focus({ preventScroll: true });
   $(".intro").scrollIntoView({ block: "start" });
-});
+}
 
 function renderDetail() {
   if (!$(".detail")) detailShell();
@@ -175,79 +198,79 @@ function renderDetail() {
   const tilted = v.squares.filter(isTilted).length;
   const waste = v.s * v.s - e.n;
   const ex = exactForm(e);
-  const note = notes[e.n];
+  const note = notes[lang][e.n];
   const idx = allN.indexOf(e.n);
   const prev = allN[idx - 1], next = allN[idx + 1];
 
   $(".legend").innerHTML =
-    (tilted ? `<span><i class="k k-tilt"></i>tilted</span>` : "") +
-    `<span><i class="k k-flat"></i>axis-aligned</span>` +
-    (v.spare.length ? `<span><i class="k k-spare"></i>unused slot</span>` : "");
+    (tilted ? `<span><i class="k k-tilt"></i>${t.legend.tilted}</span>` : "") +
+    `<span><i class="k k-flat"></i>${t.legend.flat}</span>` +
+    (v.spare.length ? `<span><i class="k k-spare"></i>${t.legend.spare}</span>` : "");
   const rigid = e.credit.some((c) => /^Rigid\.?$/.test(c));
-  const credits = e.credit.filter((c) => !/^Rigid\.?$/.test(c));
+  const credits = joinBroken(e.credit).filter((c) => !/^Rigid\.?$/.test(c));
   $(".plate-wrap").innerHTML = plateMarkup({ s: v.s, squares: v.squares, spare: v.spare, gridBox: view.compare ? k : null });
   resetZoom();
 
   $(".facts").innerHTML = `
 <div class="nrow">
-  <a class="step" ${prev ? `href="#${prev}"` : 'aria-disabled="true"'} aria-label="Previous n" title="Previous (←)">‹</a>
-  <label class="nfield"><span class="sr">Number of squares</span><span aria-hidden="true">n =</span>
-    <input type="text" inputmode="numeric" value="${e.n}" style="width:${String(e.n).length + 0.4}ch" aria-label="Number of squares" title="Type a number and press Enter (/)"/>
+  <a class="step" ${prev ? `href="#${prev}"` : 'aria-disabled="true"'} aria-label="${t.prev}" title="${t.prevHint}">‹</a>
+  <label class="nfield"><span class="sr">${t.count}</span><span aria-hidden="true">n =</span>
+    <input type="text" inputmode="numeric" value="${e.n}" style="width:${String(e.n).length + 0.4}ch" aria-label="${t.count}" title="${t.countHint}"/>
   </label>
-  <a class="step" ${next ? `href="#${next}"` : 'aria-disabled="true"'} aria-label="Next n" title="Next (→)">›</a>
+  <a class="step" ${next ? `href="#${next}"` : 'aria-disabled="true"'} aria-label="${t.next}" title="${t.nextHint}">›</a>
 </div>
 <p class="side"><i>s</i> = ${grouped(v.s)}${Number.isInteger(v.s) ? "" : "…"}</p>
-<p class="status st-${e.status}"><span class="mark" aria-hidden="true">${statusMark[e.status]}</span>${statusText[e.status]}</p>
-${rigid ? `<p class="rigid">Rigid: no square can move, even slightly.</p>` : ""}
+<p class="status st-${e.status}"><span class="mark" aria-hidden="true">${statusMark[e.status]}</span>${t.status[e.status]}</p>
+${rigid ? `<p class="rigid">${t.rigid}</p>` : ""}
 ${
   ex
     ? ex.degree
-      ? `<div class="exact"><p>Exact value: a root of a degree-${ex.degree} polynomial.</p>${
-          e.latexPoly ? `<details><summary>Show the polynomial</summary><div class="poly">${e.latexPoly.length < 6000 ? renderTex(e.latexPoly, true) : `<code>${esc(e.latexPoly)}</code>`}</div></details>` : ""
+      ? `<div class="exact"><p>${t.exactDegree(ex.degree)}</p>${
+          e.latexPoly ? `<details><summary>${t.showPoly}</summary><div class="poly">${e.latexPoly.length < 6000 ? renderTex(e.latexPoly, true) : `<code>${esc(e.latexPoly)}</code>`}</div></details>` : ""
         }</div>`
       : `<div class="exact">${ex.html}</div>`
     : ""
 }
 ${note ? `<p class="note">${esc(note)}</p>` : ""}
-${e.sharedWith ? `<p class="shared">The catalog shows one picture for n = ${e.sharedWith.join(" and ")}${v.spare.length ? `; this n leaves ${v.spare.length === 1 ? "one slot" : `${v.spare.length} slots`} empty` : ""}.</p>` : ""}
+${e.sharedWith ? `<p class="shared">${t.shared(e.sharedWith, v.spare.length)}</p>` : ""}
 <dl class="stats">
-  <div><dt>Area bound √n</dt><dd>${fmt(Math.sqrt(e.n))}</dd></div>
-  <div><dt>Grid ⌈√n⌉</dt><dd>${k}</dd></div>
-  <div><dt>Saved vs grid</dt><dd>${k - v.s < 1e-9 ? "—" : fmt(k - v.s)}</dd></div>
-  <div><dt>Empty area</dt><dd>${fmt(waste, 3)} <small>(${((waste / (v.s * v.s)) * 100).toFixed(1)}%)</small></dd></div>
-  <div><dt>Tilted squares</dt><dd>${tilted} of ${e.n}</dd></div>
+  <div><dt>${t.areaBound}</dt><dd>${fmt(Math.sqrt(e.n))}</dd></div>
+  <div><dt>${t.gridSide}</dt><dd>${k}</dd></div>
+  <div><dt>${t.saved}</dt><dd>${k - v.s < 1e-9 ? "—" : fmt(k - v.s)}</dd></div>
+  <div><dt>${t.emptyArea}</dt><dd>${fmt(waste, 3)} <small>(${t.percent(fixed((waste / (v.s * v.s)) * 100, 1))})</small></dd></div>
+  <div><dt>${t.tiltedSquares}</dt><dd>${t.ofTotal(tilted, e.n)}</dd></div>
 </dl>
 ${
   v.issues.length
-    ? `<p class="warn">This packing failed the geometry check: ${esc(v.issues.slice(0, 3).map((i) => i.detail).join("; "))}. The data may be wrong.</p>`
+    ? `<p class="warn">${esc(t.geometryWarning(v.issues.slice(0, 3).map((i) => t.issue(i.detail)).join("; ")))}</p>`
     : ""
 }
 <div class="controls">
   ${
     k > v.s + 1e-9
-      ? `<label class="check"><input type="checkbox" data-act="compare" ${view.compare ? "checked" : ""}/> Overlay the ${k} × ${k} grid <kbd>c</kbd></label>`
+      ? `<label class="check"><input type="checkbox" data-act="compare" ${view.compare ? "checked" : ""}/> ${t.overlayGrid(k)} <kbd>c</kbd></label>`
       : ""
   }
   ${
     e.variants.length > 1
-      ? `<div class="variants" role="group" aria-label="Equally good packings">${e.variants
-          .map((_, i) => `<button type="button" data-variant="${i}" aria-pressed="${i === view.variant}">${i === 0 ? "Pictured" : "Alternative"}</button>`)
+      ? `<div class="variants" role="group" aria-label="${t.variants}">${e.variants
+          .map((_, i) => `<button type="button" data-variant="${i}" aria-pressed="${i === view.variant}">${i === 0 ? t.pictured : t.alternative}</button>`)
           .join("")}</div>`
       : ""
   }
 </div>
-<ul class="credits">${credits.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
+<ul class="credits">${credits.map(creditItem).join("")}</ul>
 <div class="actions">
-  <button type="button" data-act="copy">Copy coordinates</button>
-  <button type="button" data-act="svg">Download SVG</button>
-  <a href="${esc(v.file ? e.source.replace(/[^/]+$/, v.file) : e.source)}" target="_blank" rel="noopener">Open in catalog</a>
+  <button type="button" data-act="copy">${t.copy}</button>
+  <button type="button" data-act="svg">${t.download}</button>
+  <a href="${esc(v.file ? e.source.replace(/[^/]+$/, v.file) : e.source)}" target="_blank" rel="noopener">${t.openCatalog}</a>
 </div>
-${v.comment ? `<details class="source"><summary>Source notes from the SVG</summary><pre>${esc(v.comment)}</pre></details>` : ""}
+${v.comment ? `<details class="source"><summary>${t.sourceNotes}</summary><pre lang="en">${esc(v.comment)}</pre></details>` : ""}
 <p class="toast" role="status" aria-live="polite"></p>`;
 
   wireFacts(e);
   markStrip();
-  document.title = `n = ${e.n} · Squares in a square`;
+  document.title = `n = ${e.n} · ${t.title}`;
 }
 
 function wireFacts(e: Entry) {
@@ -259,7 +282,7 @@ function wireFacts(e: Entry) {
       if (byN.has(n)) go(n);
       else {
         input.setCustomValidity("x");
-        toast(`No packing for n = ${input.value}. Try 1–${STRIP_MAX}, or a larger n from the gallery.`);
+        toast(t.noPacking(input.value, STRIP_MAX));
       }
     }
     ev.stopPropagation();
@@ -288,9 +311,9 @@ function wireFacts(e: Entry) {
     );
     try {
       await navigator.clipboard.writeText(json);
-      toast(`Copied ${e.n} squares as JSON.`);
+      toast(t.copied(e.n));
     } catch {
-      toast("Clipboard is blocked here; use Download SVG instead.");
+      toast(t.clipboardBlocked);
     }
   });
   $('[data-act="svg"]', f).addEventListener("click", () => {
@@ -300,18 +323,18 @@ function wireFacts(e: Entry) {
     a.download = `squares-in-square-${e.n}.svg`;
     a.click();
     URL.revokeObjectURL(a.href);
-    toast("Downloaded.");
+    toast(t.downloaded);
   });
 }
 
 let toastTimer = 0;
 function toast(msg: string) {
-  const t = $(".toast");
-  if (!t) return;
-  t.textContent = msg;
-  t.classList.add("on");
+  const el = $(".toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("on");
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => t.classList.remove("on"), 2600);
+  toastTimer = window.setTimeout(() => el.classList.remove("on"), 2600);
 }
 
 // ---------- zoom / pan / hover ----------
@@ -365,14 +388,14 @@ function wireStage() {
       applyZoom();
       return;
     }
-    const t = ev.target as Element;
-    if (t instanceof SVGPolygonElement && t.classList.contains("sq")) {
-      const i = Number(t.dataset.i);
+    const el = ev.target as Element;
+    if (el instanceof SVGPolygonElement && el.classList.contains("sq")) {
+      const i = Number(el.dataset.i);
       const e = byN.get(view.n)!;
       const q = e.variants[view.variant].squares[i];
       wrap.querySelector(".hot")?.classList.remove("hot");
-      t.classList.add("hot");
-      tip.innerHTML = `<b>Square ${i + 1}</b><span>centre (${q.x.toFixed(5)}, ${q.y.toFixed(5)})</span><span>${q.a === 0 ? "not tilted" : `tilted ${q.a.toFixed(5)}°`}</span>`;
+      el.classList.add("hot");
+      tip.innerHTML = `<b>${t.square(i + 1)}</b><span>${t.centre(fixed(q.x, 5), fixed(q.y, 5))}</span><span>${q.a === 0 ? t.notTilted : t.tiltedBy(fixed(q.a, 5))}</span>`;
       const r = stage.getBoundingClientRect();
       const x = ev.clientX - r.left, y = ev.clientY - r.top;
       tip.style.left = `${Math.min(x + 16, r.width - 200)}px`;
@@ -450,8 +473,6 @@ type Filter = "all" | "nontrivial" | "open" | "proven";
 let filter: Filter = "nontrivial";
 try { filter = (localStorage.getItem("filter") as Filter) || "nontrivial"; } catch {}
 
-const filterLabels: Record<Filter, string> = { nontrivial: "Not a plain grid", open: "Open", proven: "Proved", all: "Every n" };
-
 function renderGallery() {
   const keep = (e: Entry) =>
     filter === "all" ? true : filter === "nontrivial" ? e.variants[0].squares.some(isTilted) || !Number.isInteger(e.s) : e.status === filter;
@@ -461,20 +482,20 @@ function renderGallery() {
   const card = (e: Entry) => `
 <a class="card st-${e.status}${e.n === view.n ? " current" : ""}" href="#${e.n}" data-n="${e.n}">
   <div class="thumb" data-n="${e.n}"></div>
-  <span class="cn">${e.n}</span><span class="cs">${fmt(e.s)}</span><span class="cm" title="${statusText[e.status]}">${statusMark[e.status]}</span>
+  <span class="cn">${e.n}</span><span class="cs">${fmt(e.s)}</span><span class="cm" title="${t.status[e.status]}">${statusMark[e.status]}</span>
 </a>`;
   $("#main").innerHTML = `
 <section class="gallery">
   <div class="ghead">
-    <h1>Best known packings, n = 1 to ${STRIP_MAX}</h1>
-    <p>Each plate is the smallest square anyone has found that holds n unit squares. A tombstone ∎ marks a packing proved optimal; a hollow □ marks one that might still be beaten.</p>
-    <div class="filters" role="group" aria-label="Show">
-      ${(Object.keys(filterLabels) as Filter[]).map((f) => `<button type="button" data-f="${f}" aria-pressed="${f === filter}">${filterLabels[f]}</button>`).join("")}
-      <span class="count">${list.length} shown</span>
+    <h1>${t.galleryTitle(STRIP_MAX)}</h1>
+    <p>${t.galleryIntro}</p>
+    <div class="filters" role="group" aria-label="${t.filterLabel}">
+      ${(Object.keys(t.filters) as Filter[]).map((f) => `<button type="button" data-f="${f}" aria-pressed="${f === filter}">${t.filters[f]}</button>`).join("")}
+      <span class="count">${t.shown(list.length)}</span>
     </div>
   </div>
   <div class="grid">${small.map(card).join("")}</div>
-  ${big.length ? `<h2>Larger cases</h2><p class="sub">A few much larger n the catalog records because they beat the grid in unusual ways.</p><div class="grid">${big.map(card).join("")}</div>` : ""}
+  ${big.length ? `<h2>${t.larger}</h2><p class="sub">${t.largerIntro}</p><div class="grid">${big.map(card).join("")}</div>` : ""}
 </section>`;
   document.querySelectorAll<HTMLButtonElement>("[data-f]").forEach((b) =>
     b.addEventListener("click", () => {
@@ -496,8 +517,8 @@ function renderGallery() {
     },
     { rootMargin: "400px" },
   );
-  document.querySelectorAll(".thumb").forEach((t) => io.observe(t));
-  document.title = "All packings · Squares in a square";
+  document.querySelectorAll(".thumb").forEach((el) => io.observe(el));
+  document.title = `${t.navGallery} · ${t.title}`;
   document.querySelector(".card.current")?.scrollIntoView({ block: "center" });
 }
 
@@ -545,5 +566,6 @@ window.addEventListener("keydown", (ev) => {
   ev.preventDefault();
 });
 
+renderShell();
 if (!location.hash) history.replaceState(null, "", "#17");
 route();
