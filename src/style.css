@@ -85,13 +85,35 @@ kbd {
 .brand svg { width: 26px; height: 26px; fill: none; stroke: var(--ink); stroke-width: 0.6; }
 .brand svg rect:nth-child(3) { fill: var(--tilt); stroke: none; }
 .mast nav { display: flex; align-items: center; gap: 4px; }
-.mast nav a, .theme {
+.mast nav a, .about, .theme {
   text-decoration: none; padding: 4px 10px; border-radius: 4px; border: 0; background: none; cursor: pointer;
   color: var(--ink-2); font-size: 16px;
 }
-.mast nav a:hover, .theme:hover { color: var(--ink); }
+.mast nav a:hover, .about:hover, .theme:hover { color: var(--ink); }
 .mast nav a[aria-current="true"] { color: var(--ink); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
 .theme { border: 1px solid var(--rule); margin-left: 8px; min-width: 64px; }
+
+/* ---- introduction ---- */
+.intro {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px clamp(20px, 4vw, 56px); align-items: center;
+  padding: 18px clamp(16px, 4vw, 40px); background: var(--paper-2); border-bottom: 1px solid var(--rule);
+}
+.intro-text { max-width: 62ch; }
+.intro h2 { margin: 0 0 6px; font-size: 28px; font-weight: 400; font-style: italic; line-height: 1.15; font-variation-settings: "opsz" 72; }
+.intro h2:focus { outline: none; }
+.intro p { margin: 0 0 8px; line-height: 1.4; }
+.intro .intro-key { font-size: 16px; color: var(--ink-2); }
+.intro-key b { color: var(--ink); font-weight: 600; }
+.intro button { border: 1px solid var(--ink); background: var(--ink); color: var(--paper); padding: 4px 16px; border-radius: 4px; cursor: pointer; font-size: 16px; }
+.intro-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 2vw, 28px); max-width: 620px; }
+.intro-steps li { font-size: 16px; line-height: 1.3; }
+.intro-steps a { display: block; text-decoration: none; }
+.intro-steps a > span:last-child { text-decoration: underline; text-decoration-color: var(--ghost); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.intro-steps a:hover > span:last-child { text-decoration-color: currentColor; }
+.intro-pic { display: flex; align-items: flex-end; aspect-ratio: 1; max-width: 170px; margin-bottom: 8px; }
+.intro-pic svg { display: block; width: 100%; margin: 0; }
+/* Darker tiles than on the plate, so the gaps read as empty space and not as white tiles. */
+.intro-pic .plate .sq:not(.tilt) { fill: color-mix(in srgb, var(--flat), var(--ink) 30%); }
 
 /* ---- detail ---- */
 .detail {
@@ -246,7 +268,7 @@ kbd {
 
 /* ---- small screens ---- */
 @media (max-width: 860px) {
-  .detail { grid-template-columns: 1fr; }
+  .detail, .intro { grid-template-columns: 1fr; }
   .stage { max-height: none; }
   .legend { gap: 4px 10px; font-size: 13px; max-width: calc(100% - 130px); }
   .nfield { font-size: 42px; }

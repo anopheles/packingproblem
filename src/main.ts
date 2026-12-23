@@ -7,6 +7,7 @@ import raw from "./data/packings.json";
 import { isTilted } from "./geometry.ts";
 import { exportSvg, plateMarkup } from "./plate.ts";
 import { notes } from "./notes.ts";
+import { introMarkup, introOpen, setIntroOpen } from "./intro.ts";
 import type { Dataset, Entry } from "./types.ts";
 
 const data = raw as unknown as Dataset;
@@ -84,6 +85,7 @@ app.innerHTML = `
   <nav>
     <a href="#17" data-nav="plate">Plate</a>
     <a href="#gallery" data-nav="gallery">All packings</a>
+    <button class="about" type="button">What is this?</button>
     <button class="theme" type="button" aria-label="Switch colour theme" title="Switch colour theme"></button>
   </nav>
 </header>
@@ -116,6 +118,7 @@ applyTheme();
 
 function detailShell() {
   $("#main").innerHTML = `
+<div class="intro-slot"></div>
 <section class="detail">
   <div class="stage" tabindex="0" aria-label="Packing diagram. Scroll to zoom, drag to pan, 0 to reset.">
     <div class="plate-wrap"></div>
@@ -137,9 +140,31 @@ function detailShell() {
   <svg class="strip" preserveAspectRatio="none"></svg>
   <div class="strip-tip" hidden></div>
 </section>`;
+  renderIntro();
   buildStrip();
   wireStage();
 }
+
+function renderIntro() {
+  const slot = $(".intro-slot");
+  slot.innerHTML = introOpen() ? introMarkup(byN.get(4)!, byN.get(5)!) : "";
+  slot.querySelector('[data-act="close-intro"]')?.addEventListener("click", () => {
+    setIntroOpen(false);
+    renderIntro();
+    $(".about").focus({ preventScroll: true });
+  });
+}
+
+$(".about").addEventListener("click", () => {
+  setIntroOpen(true);
+  if ($(".detail")) renderIntro();
+  else {
+    history.pushState(null, "", `#${view.n}`);
+    route();
+  }
+  $("#intro-title").focus({ preventScroll: true });
+  $(".intro").scrollIntoView({ block: "start" });
+});
 
 function renderDetail() {
   if (!$(".detail")) detailShell();
